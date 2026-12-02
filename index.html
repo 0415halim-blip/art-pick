@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>아트픽 (Art Pick) - AI 기반 맞춤형 전시 큐레이션</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; }
+    .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body class="bg-[#FAF9F6] text-stone-900 antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- 상단 네비게이션 -->
+  <header class="sticky top-0 z-40 bg-[#FAF9F6]/90 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="#" class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-stone-900 text-white flex items-center justify-center font-bold text-sm tracking-tight">
+          AP
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-stone-900">Art Pick</span>
+          <span class="ml-1.5 text-xs font-medium text-stone-500 hidden sm:inline">아트픽</span>
+        </div>
+      </a>
+      <nav class="flex items-center gap-5 text-sm font-medium text-stone-600">
+        <a href="#ai-curator" class="hover:text-stone-900 transition-colors">AI 맞춤 추천</a>
+        <a href="#explore" class="hover:text-stone-900 transition-colors">통합 전시 탐색</a>
+        <button onclick="toggleSavedFilter()" id="nav-saved-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-stone-300 hover:border-stone-900 text-stone-800 transition-colors">
+          <span>관심 전시</span>
+          <span id="saved-count" class="px-1.5 py-0.2 text-xs font-bold bg-stone-900 text-white rounded-full">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero 섹션 -->
+  <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10">
+    <div class="bg-stone-900 text-white rounded-3xl p-8 sm:p-12 relative overflow-hidden shadow-xl">
+      <div class="max-w-2xl relative z-10">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-indigo-200 text-xs font-medium mb-5 border border-white/10">
+          <span>✦ AI Exhibition Curation Service</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-bold leading-tight tracking-tight mb-4">
+          흩어진 미술관·박물관 전시를 한곳에,<br />
+          <span class="text-indigo-300">당신의 취향에 딱 맞는 전시</span>만 골라드려요.
+        </h1>
+        <p class="text-stone-300 text-sm sm:text-base leading-relaxed mb-7">
+          기관별 홈페이지와 SNS를 일일이 찾아다닐 필요 없습니다. 선호 장르와 관람 스타일, 원하는 분위기를 알려주시면 AI 큐레이터가 최적의 전시와 추천 이유를 제안합니다.
+        </p>
+        <div class="flex flex-wrap gap-3">
+          <a href="#ai-curator" class="px-5 py-3 rounded-xl bg-white text-stone-900 font-semibold text-sm hover:bg-stone-100 transition-colors">
+            AI 맞춤 전시 추천받기 ↓
+          </a>
+          <a href="#explore" class="px-5 py-3 rounded-xl bg-white/10 text-white font-medium text-sm hover:bg-white/20 transition-colors border border-white/15">
+            전체 전시 둘러보기
+          </a>
+        </div>
+      </div>
+      <div class="hidden lg:block absolute right-10 bottom-8 text-right text-xs text-stone-400 space-y-1">
+        <p>통합 연동 기관 (샘플 데이터)</p>
+        <p class="text-stone-300 font-medium">국립현대미술관 · 국립중앙박물관 · 서울시립미술관 · 리움미술관 · 예술의전당</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI 취향 맞춤 큐레이션 섹션 -->
+  <section id="ai-curator" class="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+    <div class="bg-white rounded-3xl border border-stone-200/90 p-6 sm:p-8 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Step 1 · Preference Input</span>
+          <h2 class="text-2xl font-bold text-stone-900 mt-1">AI 취향 맞춤 큐레이션</h2>
+        </div>
+        <button onclick="resetPreferences()" class="text-xs text-stone-500 hover:text-stone-900 underline self-start sm:self-auto">
+          선택 초기화
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <!-- 관심 장르 -->
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-2.5">1. 선호 장르 (복수 선택)</label>
+          <div id="genre-chips" class="flex flex-wrap gap-2"></div>
+        </div>
+        <!-- 관람 스타일 -->
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-2.5">2. 관람 분위기 / 목적</label>
+          <div id="mood-chips" class="flex flex-wrap gap-2"></div>
+        </div>
+        <!-- 지역 -->
+        <div>
+          <label class="block text-xs font-bold text-stone-700 mb-2.5">3. 희망 지역</label>
+          <div id="region-chips" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- 자연어 프롬프트 입력 -->
+      <div class="mb-6">
+        <label for="user-prompt" class="block text-xs font-bold text-stone-700 mb-2">
+          4. 오늘 끌리는 전시 분위기를 한 줄로 적어주세요 (선택)
+        </label>
+        <div class="flex flex-col sm:flex-row gap-3">
+          <input
+            id="user-prompt"
+            type="text"
+            placeholder="예: 비 오는 주말에 혼자 조용히 사색하며 볼 수 있는 감각적인 현대미술 전시 추천해줘"
+            class="flex-1 px-4 py-3 rounded-xl border border-stone-300 text-sm focus:outline-none focus:border-stone-900 bg-stone-50/60"
+          />
+          <button
+            onclick="runAIRecommendation()"
+            class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition-colors shadow-sm whitespace-nowrap cursor-pointer"
+          >
+            ✦ AI 전시 추천받기
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-2.5 text-xs text-stone-500">
+          <span>추천 예시:</span>
+          <button type="button" onclick="applySamplePrompt('혼자 조용히 사색하기 좋은 회화·현대미술 전시')" class="hover:text-indigo-600 underline cursor-pointer">#혼자 조용히 사색</button>
+          <button type="button" onclick="applySamplePrompt('주말 데이트로 가기 좋은 화려한 미디어아트 포토존 전시')" class="hover:text-indigo-600 underline cursor-pointer">#주말 데이트·미디어아트</button>
+          <button type="button" onclick="applySamplePrompt('우리 역사와 전통 유물을 깊이 있게 볼 수 있는 무료 전시')" class="hover:text-indigo-600 underline cursor-pointer">#역사·전통유물</button>
+        </div>
+      </div>
+
+      <!-- AI 추천 결과 영역 -->
+      <div id="ai-result-container" class="border-t border-stone-200 pt-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-base font-bold text-stone-900 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+            <span id="ai-result-title">AI 큐레이터 추천 TOP 3</span>
+          </h3>
+          <span id="ai-result-badge" class="text-xs font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
+            취향 분석 완료
+          </span>
+        </div>
+        <div id="ai-recommendations" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 미술관·박물관 통합 전시 탐색 -->
+  <section id="explore" class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-stone-500">Step 2 · Unified Archive</span>
+        <h2 class="text-2xl font-bold text-stone-900 mt-1">미술관·박물관 통합 전시 탐색</h2>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          id="search-input"
+          type="text"
+          oninput="renderAllExhibitions()"
+          placeholder="전시명, 작가, 기관 검색..."
+          class="px-3.5 py-2 rounded-xl border border-stone-300 bg-white text-sm focus:outline-none focus:border-stone-900 w-full sm:w-64"
+        />
+      </div>
+    </div>
+
+    <!-- 기관 필터 & 상태 필터 -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div id="museum-filters" class="flex flex-wrap gap-2"></div>
+      <div class="flex items-center gap-1.5 bg-stone-200/70 p-1 rounded-xl text-xs font-medium">
+        <button onclick="setStatusFilter('전체')" id="status-전체" class="status-btn px-3 py-1.5 rounded-lg bg-white text-stone-900 shadow-sm cursor-pointer">전체</button>
+        <button onclick="setStatusFilter('전시중')" id="status-전시중" class="status-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 cursor-pointer">전시중</button>
+        <button onclick="setStatusFilter('예정')" id="status-예정" class="status-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 cursor-pointer">예정</button>
+      </div>
+    </div>
+
+    <!-- 전체 전시 그리드 -->
+    <div id="all-exhibitions-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    <div id="empty-state" class="hidden text-center py-16 bg-white rounded-2xl border border-stone-200">
+      <p class="text-stone-500 text-sm">조건에 일치하는 전시가 없습니다. 필터를 초기화해 보세요.</p>
+    </div>
+  </section>
+
+  <!-- 푸터 -->
+  <footer class="border-t border-stone-200 bg-white mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-500">
+      <div>
+        <span class="font-bold text-stone-800">아트픽 (Art Pick)</span> · AI 기반 사용자 취향 맞춤형 미술관·박물관 전시 정보 통합 및 추천 서비스
+      </div>
+      <div>기획 및 제작: 정하림 · 컴퓨터활용과 이해 기말 프로젝트</div>
+    </div>
+  </footer>
+
+  <!-- 전시 상세 모달 -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeModalOnBackdrop(event)">
+    <div class="bg-white rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl border border-stone-200 animate-fadeIn">
+      <div id="modal-banner" class="h-44 p-6 flex flex-col justify-between text-white relative">
+        <div class="flex justify-between items-start">
+          <span id="modal-museum" class="px-3 py-1 rounded-full bg-black/35 backdrop-blur-xs text-xs font-semibold"></span>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-black/35 hover:bg-black/60 text-white flex items-center justify-center text-sm cursor-pointer">✕</button>
+        </div>
+        <div>
+          <span id="modal-status" class="text-xs font-medium px-2 py-0.5 rounded bg-white/20"></span>
+          <h3 id="modal-title" class="text-xl sm:text-2xl font-bold mt-1 leading-snug"></h3>
+        </div>
+      </div>
+      <div class="p-6 space-y-4">
+        <div class="bg-indigo-50/80 border border-indigo-100 rounded-2xl p-4">
+          <p class="text-xs font-bold text-indigo-700 mb-1">✦ AI 큐레이터 관람 포인트</p>
+          <p id="modal-ai-tip" class="text-sm text-stone-700 leading-relaxed"></p>
+        </div>
+        <p id="modal-desc" class="text-sm text-stone-600 leading-relaxed"></p>
+        <div class="grid grid-cols-2 gap-3 text-xs bg-stone-50 p-4 rounded-2xl border border-stone-200/70">
+          <div>
+            <span class="text-stone-400 block">전시 기간</span>
+            <span id="modal-period" class="font-semibold text-stone-800 mt-0.5 block"></span>
+          </div>
+          <div>
+            <span class="text-stone-400 block">관람 장소</span>
+            <span id="modal-location" class="font-semibold text-stone-800 mt-0.5 block"></span>
+          </div>
+          <div>
+            <span class="text-stone-400 block">관람 요금</span>
+            <span id="modal-fee" class="font-semibold text-stone-800 mt-0.5 block"></span>
+          </div>
+          <div>
+            <span class="text-stone-400 block">장르 / 분위기</span>
+            <span id="modal-tags" class="font-semibold text-stone-800 mt-0.5 block"></span>
+          </div>
+        </div>
+        <div class="flex gap-2.5 pt-2">
+          <button id="modal-save-btn" onclick="toggleSaveFromModal()" class="flex-1 py-3 rounded-xl border border-stone-300 hover:border-stone-900 font-semibold text-sm transition-colors cursor-pointer">
+            ♡ 관심 전시 저장
+          </button>
+          <a id="modal-link" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-center font-semibold text-sm transition-colors">
+            기관 공식 안내 보기 ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EXHIBITIONS = [
+      {
+        id: 1,
+        title: "빛의 경계: 동시대 미디어아트 특별전",
+        museum: "국립현대미술관",
+        region: "서울",
+        period: "2026.10.15 - 2027.02.28",
+        status: "전시중",
+        genre: "미디어아트",
+        moods: ["감성/사진", "체험형", "데이트"],
+        fee: "무료 (사전예약 권장)",
+        location: "서울 종로구 삼청로 30 (서울관)",
+        gradient: "from-indigo-900 via-purple-900 to-slate-900",
+        desc: "빛과 사운드, 인터랙티브 센서를 결합한 국내외 미디어 아티스트 14인의 대형 설치 작품을 선보이는 몰입형 전시입니다.",
+        aiTip: "어두운 전시 공간에서 관람객의 움직임에 따라 빛의 파동이 변해 감각적인 사진 기록과 몰입형 체험을 동시에 즐길 수 있습니다.",
+        url: "https://www.mmca.go.kr"
+      },
+      {
+        id: 2,
+        title: "고요한 시선: 한국 근현대 추상회화",
+        museum: "서울시립미술관",
+        region: "서울",
+        period: "2026.11.01 - 2027.03.15",
+        status: "전시중",
+        genre: "회화",
+        moods: ["혼자 조용히", "사색/힐링"],
+        fee: "무료",
+        location: "서울 중구 덕수궁길 61 (서소문본관)",
+        gradient: "from-stone-800 via-neutral-700 to-zinc-800",
+        desc: "여백과 절제된 색채로 내면의 울림을 표현한 한국 추상회화 거장들의 대표작 60여 점을 한자리에서 조망합니다.",
+        aiTip: "차분한 조명과 여유로운 동선으로 구성되어 주말에도 혼자 조용히 사색하며 작품의 질감을 감상하기 좋습니다.",
+        url: "https://sema.seoul.go.kr"
+      },
+      {
+        id: 3,
+        title: "천년의 빛, 고려청자와 상감의 미학",
+        museum: "국립중앙박물관",
+        region: "서울",
+        period: "2026.09.20 - 2027.01.31",
+        status: "전시중",
+        genre: "역사/유물",
+        moods: ["혼자 조용히", "가족 나들이", "사색/힐링"],
+        fee: "무료 (상설·기획 연계)",
+        location: "서울 용산구 서빙고로 137",
+        gradient: "from-teal-900 via-emerald-900 to-stone-900",
+        desc: "국보급 상감청자와 최신 디지털 복원 영상을 함께 배치하여 고려 시대 공예 기술의 정수를 입체적으로 소개합니다.",
+        aiTip: "유물 해설 오디오 가이드와 고화질 확대 미디어 월이 함께 제공되어 역사·전통 유물을 깊이 있게 이해할 수 있습니다.",
+        url: "https://www.museum.go.kr"
+      },
+      {
+        id: 4,
+        title: "형태의 미래: 현대 건축과 공간 디자인",
+        museum: "리움미술관",
+        region: "서울",
+        period: "2026.11.10 - 2027.04.10",
+        status: "전시중",
+        genre: "디자인/건축",
+        moods: ["감성/사진", "데이트", "혼자 조용히"],
+        fee: "12,000원",
+        location: "서울 용산구 이태원로55길 60-16",
+        gradient: "from-amber-900 via-orange-950 to-stone-900",
+        desc: "지속 가능한 도시 건축 모델과 실험적 가구·공간 디자인을 통해 미래 주거와 예술의 경계를 탐색하는 기획전입니다.",
+        aiTip: "건축 모형과 실제 스케일 파빌리온이 조화를 이루어 디자인 영감을 얻고자 하는 관람객에게 만족도가 높습니다.",
+        url: "https://www.leeumhoam.org"
+      },
+      {
+        id: 5,
+        title: "도시의 초상: 현대 다큐멘터리 사진전",
+        museum: "예술의전당",
+        region: "서울",
+        period: "2026.11.18 - 2027.02.14",
+        status: "전시중",
+        genre: "사진",
+        moods: ["혼자 조용히", "데이트", "감성/사진"],
+        fee: "15,000원",
+        location: "서울 서초구 남부순환로 2406 (한가람미술관)",
+        gradient: "from-slate-800 via-sky-950 to-zinc-900",
+        desc: "서울, 도쿄, 뉴욕 등 대도시의 일상을 포착한 세계적인 다큐멘터리 사진가 20인의 아날로그 필름 프린트 컬렉션입니다.",
+        aiTip: "작가별 코멘터리와 촬영 비하인드가 함께 전시되어 사진 구도와 스토리텔링을 천천히 음미하기 좋습니다.",
+        url: "https://www.sac.or.kr"
+      },
+      {
+        id: 6,
+        title: "자연과 인공지능: 생성형 아트 실험실",
+        museum: "국립현대미술관",
+        region: "경기/인천",
+        period: "2026.12.15 - 2027.05.20",
+        status: "예정",
+        genre: "현대미술",
+        moods: ["체험형", "가족 나들이", "데이트"],
+        fee: "4,000원",
+        location: "경기 과천시 광명로 313 (과천관)",
+        gradient: "from-emerald-950 via-cyan-900 to-slate-900",
+        desc: "기후 데이터와 AI 알고리즘이 실시간으로 풍경화를 생성하는 참여형 현대미술 프로젝트입니다.",
+        aiTip: "관람객이 직접 키워드를 입력하면 전시장 대형 캔버스에 실시간으로 반영되는 인터랙티브 섹션이 마련되어 있습니다.",
+        url: "https://www.mmca.go.kr"
+      },
+      {
+        id: 7,
+        title: "색채의 교향곡: 20세기 유럽 모더니즘",
+        museum: "예술의전당",
+        region: "서울",
+        period: "2026.12.20 - 2027.04.30",
+        status: "예정",
+        genre: "회화",
+        moods: ["데이트", "감성/사진", "가족 나들이"],
+        fee: "18,000원",
+        location: "서울 서초구 남부순환로 2406 (한가람디자인미술관)",
+        gradient: "from-rose-900 via-amber-800 to-stone-900",
+        desc: "강렬한 원색과 자유로운 붓질로 시대를 혁신한 유럽 모더니즘 회화 원화 75점을 국내 최초로 공개합니다.",
+        aiTip: "화려한 색감의 대작 위주로 구성되어 주말 나들이나 데이트 코스로 활기찬 에너지를 느끼기에 적합합니다.",
+        url: "https://www.sac.or.kr"
+      },
+      {
+        id: 8,
+        title: "조선 왕실의 기록과 의궤의 세계",
+        museum: "국립중앙박물관",
+        region: "서울",
+        period: "2026.10.05 - 2027.02.10",
+        status: "전시중",
+        genre: "역사/유물",
+        moods: ["가족 나들이", "혼자 조용히"],
+        fee: "무료",
+        location: "서울 용산구 서빙고로 137",
+        gradient: "from-red-950 via-stone-800 to-neutral-900",
+        desc: "왕실 행사의 전 과정을 세밀한 그림과 글로 남긴 조선 의궤의 기록 문화와 복원 과정을 소개합니다.",
+        aiTip: "세밀화 확대 패널과 인터랙티브 터치스크린이 있어 역사를 처음 접하는 관람객도 흥미롭게 관람할 수 있습니다.",
+        url: "https://www.museum.go.kr"
+      },
+      {
+        id: 9,
+        title: "파동과 공명: 사운드 인스톨레이션",
+        museum: "서울시립미술관",
+        region: "서울",
+        period: "2026.11.12 - 2027.03.05",
+        status: "전시중",
+        genre: "현대미술",
+        moods: ["혼자 조용히", "사색/힐링", "체험형"],
+        fee: "무료",
+        location: "서울 노원구 동일로 1238 (북서울미술관)",
+        gradient: "from-violet-950 via-slate-900 to-zinc-900",
+        desc: "일상의 소음과 자연의 주파수를 예술적 음향 공간으로 재해석한 공감각 현대미술 전시입니다.",
+        aiTip: "빈백에 앉아 공간 음향을 감상하는 리스닝 룸이 있어 지친 일상 속 휴식과 힐링을 원하는 분께 추천합니다.",
+        url: "https://sema.seoul.go.kr"
+      }
+    ];
+
+    const GENRES = ["현대미술", "회화", "미디어아트", "사진", "역사/유물", "디자인/건축"];
+    const MOODS = ["혼자 조용히", "감성/사진", "체험형", "데이트", "가족 나들이", "사색/힐링"];
+    const REGIONS = ["전체", "서울", "경기/인천"];
+    const MUSEUMS = ["전체", "국립현대미술관", "국립중앙박물관", "서울시립미술관", "리움미술관", "예술의전당"];
+
+    let selectedGenres = ["현대미술", "미디어아트"];
+    let selectedMoods = ["혼자 조용히"];
+    let selectedRegion = "전체";
+    let selectedMuseum = "전체";
+    let selectedStatus = "전체";
+    let showSavedOnly = false;
+    let savedIds = new Set([1]);
+    let currentModalId = null;
+
+    function init() {
+      renderChips();
+      renderMuseumFilters();
+      runAIRecommendation();
+      renderAllExhibitions();
+      updateSavedCount();
+    }
+
+    function renderChips() {
+      const genreEl = document.getElementById("genre-chips");
+      genreEl.innerHTML = GENRES.map(g => `
+        <button type="button" onclick="toggleGenre('${g}')"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+            selectedGenres.includes(g)
+              ? "bg-stone-900 text-white border-stone-900"
+              : "bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-400"
+          }">${g}</button>
+      `).join("");
+
+      const moodEl = document.getElementById("mood-chips");
+      moodEl.innerHTML = MOODS.map(m => `
+        <button type="button" onclick="toggleMood('${m}')"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+            selectedMoods.includes(m)
+              ? "bg-indigo-600 text-white border-indigo-600"
+              : "bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-400"
+          }">${m}</button>
+      `).join("");
+
+      const regionEl = document.getElementById("region-chips");
+      regionEl.innerHTML = REGIONS.map(r => `
+        <button type="button" onclick="setRegion('${r}')"
+          class="px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+            selectedRegion === r
+              ? "bg-stone-900 text-white border-stone-900"
+              : "bg-stone-50 text-stone-700 border-stone-200 hover:border-stone-400"
+          }">${r}</button>
+      `).join("");
+    }
+
+    function toggleGenre(g) {
+      selectedGenres = selectedGenres.includes(g)
+        ? selectedGenres.filter(item => item !== g)
+        : [...selectedGenres, g];
+      renderChips();
+    }
+
+    function toggleMood(m) {
+      selectedMoods = selectedMoods.includes(m)
+        ? selectedMoods.filter(item => item !== m)
+        : [...selectedMoods, m];
+      renderChips();
+    }
+
+    function setRegion(r) {
+      selectedRegion = r;
+      renderChips();
+    }
+
+    function applySamplePrompt(text) {
+      document.getElementById("user-prompt").value = text;
+      runAIRecommendation();
+    }
+
+    function resetPreferences() {
+      selectedGenres = [];
+      selectedMoods = [];
+      selectedRegion = "전체";
+      document.getElementById("user-prompt").value = "";
+      renderChips();
+      runAIRecommendation();
+    }
+
+    function scoreExhibition(ex, promptText) {
+      let score = 68;
+      let reasons = [];
+
+      if (selectedGenres.includes(ex.genre)) {
+        score += 14;
+        reasons.push(`선호하신 '${ex.genre}' 장르와 정확히 일치합니다`);
+      }
+
+      const matchedMoods = ex.moods.filter(m => selectedMoods.includes(m));
+      if (matchedMoods.length > 0) {
+        score += matchedMoods.length * 8;
+        reasons.push(`'${matchedMoods.join(", ")}' 관람 분위기에 잘 맞습니다`);
+      }
+
+      if (selectedRegion !== "전체" && ex.region === selectedRegion) {
+        score += 5;
+      } else if (selectedRegion !== "전체" && ex.region !== selectedRegion) {
+        score -= 12;
+      }
+
+      const q = promptText.trim();
+      if (q) {
+        const keywords = [
+          { word: "혼자", match: ex.moods.includes("혼자 조용히"), label: "혼자 집중하기 좋은 동선" },
+          { word: "조용", match: ex.moods.includes("혼자 조용히") || ex.moods.includes("사색/힐링"), label: "차분한 관람 환경" },
+          { word: "데이트", match: ex.moods.includes("데이트"), label: "데이트 코스로 인기 높은 구성" },
+          { word: "사진", match: ex.moods.includes("감성/사진"), label: "감각적인 포토 포인트" },
+          { word: "미디어", match: ex.genre === "미디어아트", label: "몰입형 미디어 연출" },
+          { word: "회화", match: ex.genre === "회화", label: "깊이 있는 회화 컬렉션" },
+          { word: "역사", match: ex.genre === "역사/유물", label: "풍부한 역사·유물 해설" },
+          { word: "유물", match: ex.genre === "역사/유물", label: "진품 유물 큐레이션" },
+          { word: "무료", match: ex.fee.includes("무료"), label: "부담 없는 무료 관람 혜택" },
+          { word: "주말", match: true, label: "주말 나들이 접근성" }
+        ];
+        keywords.forEach(k => {
+          if (q.includes(k.word) && k.match) {
+            score += 6;
+            if (reasons.length < 3) reasons.push(`입력하신 '${k.word}' 키워드(${k.label})가 반영되었습니다`);
+          }
+        });
+      }
+
+      if (reasons.length === 0) {
+        reasons.push(`${ex.museum}의 대표 기획전으로 현재 관람 만족도가 높은 전시입니다`);
+      }
+
+      return {
+        ...ex,
+        matchScore: Math.min(99, Math.max(72, score)),
+        aiReason: reasons.slice(0, 2).join(". ") + "."
+      };
+    }
+
+    function runAIRecommendation() {
+      const promptText = document.getElementById("user-prompt").value;
+      const ranked = EXHIBITIONS
+        .map(ex => scoreExhibition(ex, promptText))
+        .sort((a, b) => b.matchScore - a.matchScore)
+        .slice(0, 3);
+
+      const badge = document.getElementById("ai-result-badge");
+      badge.textContent = promptText.trim()
+        ? `프롬프트 + 취향 태그 분석 완료`
+        : `선택 태그 ${selectedGenres.length + selectedMoods.length}개 기반 매칭`;
+
+      const container = document.getElementById("ai-recommendations");
+      container.innerHTML = ranked.map((ex, idx) => `
+        <div onclick="openModal(${ex.id})" class="group rounded-2xl border border-stone-200 hover:border-indigo-400 bg-stone-50/50 hover:bg-white p-5 transition-all cursor-pointer flex flex-col justify-between shadow-2xs hover:shadow-md">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">
+                TOP ${idx + 1} · 매칭률 ${ex.matchScore}%
+              </span>
+              <span class="text-xs font-medium text-stone-500">${ex.museum}</span>
+            </div>
+            <h4 class="font-bold text-base text-stone-900 group-hover:text-indigo-700 transition-colors mb-1.5">
+              ${ex.title}
+            </h4>
+            <p class="text-xs text-stone-500 mb-3">${ex.period} · ${ex.region}</p>
+            <div class="bg-white border border-indigo-100 rounded-xl p-3 mb-3">
+              <p class="text-[11px] font-bold text-indigo-600 mb-1">✦ AI 추천 이유</p>
+              <p class="text-xs text-stone-700 leading-relaxed">${ex.aiReason}</p>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-2 border-t border-stone-200/70 text-xs">
+            <span class="px-2 py-0.5 rounded bg-stone-200/70 text-stone-700 font-medium">${ex.genre}</span>
+            <span class="text-indigo-600 font-semibold group-hover:translate-x-0.5 transition-transform">상세보기 →</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderMuseumFilters() {
+      const container = document.getElementById("museum-filters");
+      container.innerHTML = MUSEUMS.map(m => `
+        <button type="button" onclick="setMuseumFilter('${m}')"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer ${
+            selectedMuseum === m
+              ? "bg-stone-900 text-white border-stone-900"
+              : "bg-white text-stone-600 border-stone-200 hover:border-stone-400"
+          }">${m}</button>
+      `).join("");
+    }
+
+    function setMuseumFilter(m) {
+      selectedMuseum = m;
+      renderMuseumFilters();
+      renderAllExhibitions();
+    }
+
+    function setStatusFilter(s) {
+      selectedStatus = s;
+      document.querySelectorAll(".status-btn").forEach(btn => {
+        btn.className = "status-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 cursor-pointer";
+      });
+      document.getElementById(`status-${s}`).className = "status-btn px-3 py-1.5 rounded-lg bg-white text-stone-900 shadow-sm cursor-pointer";
+      renderAllExhibitions();
+    }
+
+    function toggleSavedFilter() {
+      showSavedOnly = !showSavedOnly;
+      const btn = document.getElementById("nav-saved-btn");
+      btn.className = showSavedOnly
+        ? "flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-900 text-white text-sm font-medium transition-colors cursor-pointer"
+        : "flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-stone-300 hover:border-stone-900 text-stone-800 text-sm font-medium transition-colors cursor-pointer";
+      renderAllExhibitions();
+      document.getElementById("explore").scrollIntoView({ behavior: "smooth" });
+    }
+
+    function toggleSave(e, id) {
+      e.stopPropagation();
+      if (savedIds.has(id)) savedIds.delete(id);
+      else savedIds.add(id);
+      updateSavedCount();
+      renderAllExhibitions();
+    }
+
+    function updateSavedCount() {
+      document.getElementById("saved-count").textContent = savedIds.size;
+    }
+
+    function renderAllExhibitions() {
+      const query = document.getElementById("search-input").value.trim().toLowerCase();
+      const filtered = EXHIBITIONS.filter(ex => {
+        const matchMuseum = selectedMuseum === "전체" || ex.museum === selectedMuseum;
+        const matchStatus = selectedStatus === "전체" || ex.status === selectedStatus;
+        const matchSaved = !showSavedOnly || savedIds.has(ex.id);
+        const matchQuery = !query ||
+          ex.title.toLowerCase().includes(query) ||
+          ex.museum.toLowerCase().includes(query) ||
+          ex.genre.toLowerCase().includes(query) ||
+          ex.desc.toLowerCase().includes(query);
+        return matchMuseum && matchStatus && matchSaved && matchQuery;
+      });
+
+      const grid = document.getElementById("all-exhibitions-grid");
+      const empty = document.getElementById("empty-state");
+
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+
+      empty.classList.add("hidden");
+      grid.innerHTML = filtered.map(ex => {
+        const isSaved = savedIds.has(ex.id);
+        return `
+          <article onclick="openModal(${ex.id})" class="group bg-white rounded-2xl border border-stone-200/90 overflow-hidden hover:shadow-lg hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col">
+            <div class="h-36 bg-gradient-to-br ${ex.gradient} p-4 flex flex-col justify-between text-white relative">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-full bg-black/30 backdrop-blur-xs text-[11px] font-semibold">
+                  ${ex.museum}
+                </span>
+                <button onclick="toggleSave(event, ${ex.id})" class="w-8 h-8 rounded-full bg-black/30 hover:bg-black/50 flex items-center justify-center text-sm cursor-pointer" title="관심 전시 저장">
+                  ${isSaved ? "♥" : "♡"}
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${ex.status === '전시중' ? 'bg-emerald-500/90 text-white' : 'bg-amber-400 text-stone-900'}">
+                  ${ex.status}
+                </span>
+                <span class="text-xs text-white/85">${ex.genre}</span>
+              </div>
+            </div>
+            <div class="p-5 flex-1 flex flex-col justify-between">
+              <div>
+                <h3 class="font-bold text-base text-stone-900 group-hover:text-indigo-600 transition-colors mb-1.5">
+                  ${ex.title}
+                </h3>
+                <p class="text-xs text-stone-500 mb-3">${ex.period}</p>
+                <p class="text-xs text-stone-600 line-clamp-2 leading-relaxed mb-4">${ex.desc}</p>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-stone-100 text-xs text-stone-500">
+                <span>${ex.fee}</span>
+                <span class="font-semibold text-stone-800 group-hover:text-indigo-600">자세히 보기 →</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function openModal(id) {
+      const ex = EXHIBITIONS.find(item => item.id === id);
+      if (!ex) return;
+      currentModalId = id;
+
+      document.getElementById("modal-banner").className = `h-44 bg-gradient-to-br ${ex.gradient} p-6 flex flex-col justify-between text-white relative`;
+      document.getElementById("modal-museum").textContent = ex.museum;
+      document.getElementById("modal-status").textContent = ex.status;
+      document.getElementById("modal-title").textContent = ex.title;
+      document.getElementById("modal-ai-tip").textContent = ex.aiTip;
+      document.getElementById("modal-desc").textContent = ex.desc;
+      document.getElementById("modal-period").textContent = ex.period;
+      document.getElementById("modal-location").textContent = ex.location;
+      document.getElementById("modal-fee").textContent = ex.fee;
+      document.getElementById("modal-tags").textContent = `${ex.genre} · ${ex.moods.join(", ")}`;
+      document.getElementById("modal-link").href = ex.url;
+
+      updateModalSaveButton();
+      document.getElementById("detail-modal").classList.remove("hidden");
+    }
+
+    function updateModalSaveButton() {
+      const btn = document.getElementById("modal-save-btn");
+      const isSaved = savedIds.has(currentModalId);
+      btn.textContent = isSaved ? "♥ 관심 전시 저장됨" : "♡ 관심 전시 저장";
+    }
+
+    function toggleSaveFromModal() {
+      if (!currentModalId) return;
+      if (savedIds.has(currentModalId)) savedIds.delete(currentModalId);
+      else savedIds.add(currentModalId);
+      updateSavedCount();
+      updateModalSaveButton();
+      renderAllExhibitions();
+    }
+
+    function closeModal() {
+      document.getElementById("detail-modal").classList.add("hidden");
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === "detail-modal") closeModal();
+    }
+
+    init();
+  </script>
+</body>
+</html>
